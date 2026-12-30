@@ -1,0 +1,10 @@
+0030-exynos9610-dts.patch
+0051-exynos9610-clock-bindings.patch
+0052-exynos9610-fractional-pll.patch
+0050-exynos9610-clock-driver.patch
+0071-exynos9610-pinctrl-property-names.patch
+0080-exynos9610-usb2-phy.patch
+0098-exynos9610-wakeup-irq-cells.patch
+0110-exynos9610-g3d-power-domain.patch
+0180-exynos9610-cpu-capacity.patch
+0210-exynos9610-wfi-cpuidle.patch

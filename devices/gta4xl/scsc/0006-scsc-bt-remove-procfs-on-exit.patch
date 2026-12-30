@@ -1,0 +1,12 @@
+diff --git a/bt/scsc_bt_module.c b/bt/scsc_bt_module.c
+--- a/bt/scsc_bt_module.c
++++ b/bt/scsc_bt_module.c
+@@ -2602,6 +2602,8 @@
+ 
+ 	unregister_chrdev_region(bt_service.device, SCSC_TTY_MINORS);
+ 
++	remove_proc_subtree("driver/scsc_bt", NULL);
++
+ #ifdef CONFIG_SCSC_ANT
+ 	slsi_kic_ant_ops_unregister(&scsc_ant_kic_ops);
+ 

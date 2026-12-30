@@ -1,0 +1,6 @@
+0001-linux-7.3-port.patch
+0002-bt-linux-7.3-port.patch
+0003-scsc-procfs-guard-null.patch
+0004-scsc-quiet-benign-logs.patch
+0005-scsc-filter-spurious-cmd-complete.patch
+0006-scsc-bt-remove-procfs-on-exit.patch

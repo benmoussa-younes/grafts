@@ -1,0 +1,227 @@
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+import std.io as io
+import std.text as text
+import std.list as lists
+import std.filesystem as fs
+import std.process as proc
+import std.encoding as enc
+
+fail(message: string) -> unit {
+    assert(false, "graft: " + message)
+}
+
+fail_text(message: string) -> string {
+    assert(false, "graft: " + message)
+    return ""
+}
+
+decode(data: bytes) -> string {
+    return match enc.utf8_decode(data) {
+        ok(value) => value
+        error(_failure) => ""
+    }
+}
+
+load_text(data: result<string, error>, label: string) -> string {
+    return match data {
+        ok(value) => value
+        error(failure) => fail_text("cannot read " + label + ": " + failure.kind)
+    }
+}
+
+locked_paths() -> list<string> {
+    let content = load_text(fs.read_file(path"series.lock", 16777216), "series.lock")
+    mutable found: list<string> = []
+    for line in text.split_lines(content) {
+        let parts = text.split_whitespace(line)
+        match lists.get(parts, 1) {
+            some(value) => {
+                lists.append(found, value)
+            }
+            none => {
+                if text.character_count(text.trim_whitespace(line)) > 0 {
+                    fail("malformed series.lock line: " + line)
+                }
+            }
+        }
+    }
+    return found
+}
+
+check_series(content: string, base: string, label: string, locked: list<string>) -> integer {
+    mutable count = 0
+    for raw in text.split_lines(content) {
+        let name = text.trim_whitespace(raw)
+        if text.character_count(name) == 0 or text.starts_with(name, "#") {
+            continue
+        }
+        let relative = base + "/" + name
+        if not lists.contains(locked, relative) {
+            fail("series entry is not locked: " + relative)
+        }
+        count = count + 1
+    }
+    if count == 0 {
+        fail("series is empty: " + label)
+    }
+    io.write_output_line("PASS series " + label + " (" + text.integer_to_string(count) + " patches)")
+    return count
+}
+
+basename_of(file: string) -> string {
+    let parts = text.split(file, "/")
+    return match lists.last(parts) {
+        some(value) => value
+        none => file
+    }
+}
+
+is_private_path(file: string) -> boolean {
+    if file == "AGENTS.md" or file == "CLAUDE.md" {
+        return true
+    }
+    if text.starts_with(file, "docs/") or text.contains(file, "/docs/") {
+        return true
+    }
+    if text.starts_with(file, ".opencode/") or text.contains(file, "/.opencode/") {
+        return true
+    }
+    if text.starts_with(file, ".agents/") or text.contains(file, "/.agents/") {
+        return true
+    }
+    let name = basename_of(file)
+    if text.ends_with(name, ".md") {
+        let lowered = text.lowercased(name)
+        if text.contains(lowered, "plan") or text.contains(lowered, "roadmap") or text.contains(lowered, "memory") or text.contains(lowered, "context") {
+            return true
+        }
+    }
+    return false
+}
+
+is_allowed_root_markdown(file: string) -> boolean {
+    let allowed: list<string> = ["README.md", "CHANGELOG.md", "SECURITY.md", "CONTRIBUTING.md", "NOTICE", "LICENSE", "STYLE.md"]
+    return lists.contains(allowed, file)
+}
+
+forbidden_extension(file: string) -> string {
+    let extensions: list<string> = [".py", ".sh", ".scs", ".pl", ".rb", ".js", ".ts", ".mjs", ".cjs", ".php", ".lua", ".go", ".rs", ".zig", ".java", ".kt", ".awk"]
+    for extension in extensions {
+        if text.ends_with(file, extension) {
+            return extension
+        }
+    }
+    return ""
+}
+
+forbidden_artifact(file: string) -> string {
+    let name = basename_of(file)
+    let exact: list<string> = [".env", "vault.yml"]
+    if lists.contains(exact, name) {
+        return name
+    }
+    let extensions: list<string> = [".key", ".pem", ".img", ".ko", ".bin", ".fw", ".xz", ".tar", ".gz", ".tgz", ".ext4", ".cpio", ".deb", ".apk"]
+    for extension in extensions {
+        if text.ends_with(name, extension) {
+            return extension
+        }
+    }
+    if text.starts_with(name, "id_rsa") or text.starts_with(name, "id_ed25519") {
+        return name
+    }
+    if text.starts_with(name, ".env.") {
+        return name
+    }
+    return ""
+}
+
+check_public_tree(files: list<string>) -> unit {
+    for file in files {
+        if text.character_count(file) == 0 {
+            continue
+        }
+        if is_private_path(file) {
+            fail("private path is tracked: " + file)
+        }
+        if not text.contains(file, "/") and text.ends_with(file, ".md") and not is_allowed_root_markdown(file) {
+            fail("root Markdown is outside the allowlist: " + file)
+        }
+        let extension = forbidden_extension(file)
+        if text.character_count(extension) > 0 {
+            fail("forbidden extension is tracked: " + file)
+        }
+        let artifact = forbidden_artifact(file)
+        if text.character_count(artifact) > 0 {
+            fail("forbidden artifact or credential path is tracked: " + file)
+        }
+    }
+    io.write_output_line("PASS public tree (" + text.integer_to_string(lists.length(files)) + " tracked files)")
+}
+
+let locked = locked_paths()
+check_series(load_text(fs.read_file(path"patches/common/series", 16777216), "patches/common/series"), "patches/common", "common", locked)
+check_series(load_text(fs.read_file(path"soc/exynos9610/patches/series", 16777216), "soc/exynos9610/patches"), "soc/exynos9610/patches", "exynos9610", locked)
+check_series(load_text(fs.read_file(path"devices/gta4xl/patches/series", 16777216), "devices/gta4xl/patches"), "devices/gta4xl/patches", "gta4xl", locked)
+check_series(load_text(fs.read_file(path"devices/gta4xl/scsc/series", 16777216), "devices/gta4xl/scsc"), "devices/gta4xl/scsc", "gta4xl-scsc", locked)
+if not lists.contains(locked, "devices/gta4xl/bootloader/0900-uniloader-gta4xl-display-init.patch") {
+    fail("missing uniLoader patch")
+}
+io.write_output_line("PASS bootloader patch")
+
+let git_command = proc.Command(argv = ["git", "ls-files"], output_limit_bytes = 16777216)
+match proc.run(git_command) {
+    ok(output) => {
+        if output.exit_code != 0 {
+            fail("git ls-files failed: " + decode(output.standard_error))
+        }
+        check_public_tree(text.split_lines(decode(output.standard_output)))
+    }
+    error(failure) => {
+        fail("git ls-files could not run: " + failure.kind)
+    }
+}
+
+let lock_command = proc.Command(argv = ["sha256sum", "--check", "--strict", "--quiet", "series.lock"], output_limit_bytes = 16777216)
+match proc.run(lock_command) {
+    ok(output) => {
+        if output.exit_code != 0 {
+            let out_text = decode(output.standard_output)
+            let err_text = decode(output.standard_error)
+            if text.character_count(out_text) > 0 {
+                io.write_error(out_text)
+            }
+            if text.character_count(err_text) > 0 {
+                io.write_error(err_text)
+            }
+            fail("series lock failed with exit " + text.integer_to_string(output.exit_code))
+        }
+    }
+    error(failure) => {
+        fail("series lock could not run: " + failure.kind)
+    }
+}
+io.write_output_line("PASS series lock")
+
+let reuse_command = proc.Command(argv = ["reuse", "lint"], output_limit_bytes = 16777216)
+match proc.run(reuse_command) {
+    ok(output) => {
+        if output.exit_code != 0 {
+            let out_text = decode(output.standard_output)
+            let err_text = decode(output.standard_error)
+            if text.character_count(out_text) > 0 {
+                io.write_error(out_text)
+            }
+            if text.character_count(err_text) > 0 {
+                io.write_error(err_text)
+            }
+            fail("reuse lint failed with exit " + text.integer_to_string(output.exit_code))
+        }
+    }
+    error(failure) => {
+        fail("reuse lint could not run: " + failure.kind)
+    }
+}
+io.write_output_line("PASS reuse lint")
+io.write_output_line("PASS check")

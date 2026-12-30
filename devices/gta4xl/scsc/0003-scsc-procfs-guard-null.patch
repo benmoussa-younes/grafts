@@ -1,0 +1,108 @@
+diff --git a/core/mxproc.c b/core/mxproc.c
+--- a/core/mxproc.c
++++ b/core/mxproc.c
+@@ -50,9 +50,11 @@
+ 
+ #define MX_PROCFS_SET_UID_GID(_entry) \
+ 	do { \
+-		kuid_t proc_kuid = KUIDT_INIT(AID_MXPROC); \
+-		kgid_t proc_kgid = KGIDT_INIT(AID_MXPROC); \
+-		proc_set_user(_entry, proc_kuid, proc_kgid); \
++		if (_entry) { \
++			kuid_t proc_kuid = KUIDT_INIT(AID_MXPROC); \
++			kgid_t proc_kgid = KGIDT_INIT(AID_MXPROC); \
++			proc_set_user(_entry, proc_kuid, proc_kgid); \
++		} \
+ 	} while (0)
+ 
+ #define MX_PROCFS_ADD_FILE(_sdev, name, parent, mode)                      \
+diff --git a/core/mifproc.h b/core/mifproc.h
+--- a/core/mifproc.h
++++ b/core/mifproc.h
+@@ -64,9 +64,11 @@
+ 
+ #define MIF_PROCFS_SET_UID_GID(_entry) \
+ 	do { \
+-		kuid_t proc_kuid = KUIDT_INIT(AID_MX); \
+-		kgid_t proc_kgid = KGIDT_INIT(AID_MX); \
+-		proc_set_user(_entry, proc_kuid, proc_kgid); \
++		if (_entry) { \
++			kuid_t proc_kuid = KUIDT_INIT(AID_MX); \
++			kgid_t proc_kgid = KGIDT_INIT(AID_MX); \
++			proc_set_user(_entry, proc_kuid, proc_kgid); \
++		} \
+ 	} while (0)
+ 
+ #define MIF_PROCFS_ADD_FILE(_sdev, name, parent, mode)                      \
+diff --git a/core/mx140_clk.c b/core/mx140_clk.c
+--- a/core/mx140_clk.c
++++ b/core/mx140_clk.c
+@@ -99,9 +99,11 @@
+ 
+ #define MX_CLK20_PROCFS_SET_UID_GID(_entry) \
+ 	do { \
+-		kuid_t proc_kuid = KUIDT_INIT(AID_MXPROC); \
+-		kgid_t proc_kgid = KGIDT_INIT(AID_MXPROC); \
+-		proc_set_user(_entry, proc_kuid, proc_kgid); \
++		if (_entry) { \
++			kuid_t proc_kuid = KUIDT_INIT(AID_MXPROC); \
++			kgid_t proc_kgid = KGIDT_INIT(AID_MXPROC); \
++			proc_set_user(_entry, proc_kuid, proc_kgid); \
++		} \
+ 	} while (0)
+ 
+ #define MX_CLK20_PROCFS_ADD_FILE(_sdev, name, parent, mode)                      \
+diff --git a/core/scsc_log_collector_proc.h b/core/scsc_log_collector_proc.h
+--- a/core/scsc_log_collector_proc.h
++++ b/core/scsc_log_collector_proc.h
+@@ -33,9 +33,11 @@
+ 
+ #define LOG_COLLECT_PROCFS_SET_UID_GID(_entry) \
+ 	do { \
+-		kuid_t proc_kuid = KUIDT_INIT(AID_MX); \
+-		kgid_t proc_kgid = KGIDT_INIT(AID_MX); \
+-		proc_set_user(_entry, proc_kuid, proc_kgid); \
++		if (_entry) { \
++			kuid_t proc_kuid = KUIDT_INIT(AID_MX); \
++			kgid_t proc_kgid = KGIDT_INIT(AID_MX); \
++			proc_set_user(_entry, proc_kuid, proc_kgid); \
++		} \
+ 	} while (0)
+ 
+ #define LOG_COLLECT_PROCFS_ADD_FILE(_sdev, name, parent, mode)                      \
+diff --git a/core/pcie_proc.h b/core/pcie_proc.h
+--- a/core/pcie_proc.h
++++ b/core/pcie_proc.h
+@@ -58,9 +58,11 @@
+ 
+ #define PCIE_PROCFS_SET_UID_GID(_entry) \
+ 	do { \
+-		kuid_t proc_kuid = KUIDT_INIT(AID_WIFI); \
+-		kgid_t proc_kgid = KGIDT_INIT(AID_WIFI); \
+-		proc_set_user(_entry, proc_kuid, proc_kgid); \
++		if (_entry) { \
++			kuid_t proc_kuid = KUIDT_INIT(AID_WIFI); \
++			kgid_t proc_kgid = KGIDT_INIT(AID_WIFI); \
++			proc_set_user(_entry, proc_kuid, proc_kgid); \
++		} \
+ 	} while (0)
+ 
+ #define PCIE_PROCFS_ADD_FILE(_sdev, name, parent, mode)                      \
+diff --git a/wlan/procfs.h b/wlan/procfs.h
+--- a/wlan/procfs.h
++++ b/wlan/procfs.h
+@@ -22,9 +22,11 @@
+ 
+ #define SLSI_PROCFS_SET_UID_GID(_entry) \
+ 	do { \
+-		kuid_t proc_kuid = KUIDT_INIT(AID_WIFI); \
+-		kgid_t proc_kgid = KGIDT_INIT(AID_WIFI); \
+-		proc_set_user(_entry, proc_kuid, proc_kgid); \
++		if (_entry) { \
++			kuid_t proc_kuid = KUIDT_INIT(AID_WIFI); \
++			kgid_t proc_kgid = KGIDT_INIT(AID_WIFI); \
++			proc_set_user(_entry, proc_kuid, proc_kgid); \
++		} \
+ 	} while (0)
+ #else
+ #define SLSI_PROCFS_SET_UID_GID(entry)

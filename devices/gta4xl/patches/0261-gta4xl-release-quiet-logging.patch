@@ -1,0 +1,117 @@
+diff --git a/drivers/clk/samsung/clk.c b/drivers/clk/samsung/clk.c
+--- a/drivers/clk/samsung/clk.c
++++ b/drivers/clk/samsung/clk.c
+@@ -253,7 +253,7 @@
+ 
+ 	size = resource_size(&res);
+ 	if (size != 0x10000) {
+-		pr_warn("%pOF: incorrect res size for automatic clocks\n", np);
++		pr_info("%pOF: incorrect res size for automatic clocks\n", np);
+ 		return false;
+ 	}
+ 	return true;
+@@ -503,7 +503,7 @@
+ 
+ 	ctx->sysreg = syscon_regmap_lookup_by_phandle(np, "samsung,sysreg");
+ 	if (IS_ERR(ctx->sysreg)) {
+-		pr_warn("%pOF: Unable to get CMU sysreg\n", np);
++		pr_info("%pOF: Unable to get CMU sysreg\n", np);
+ 		ctx->sysreg = NULL;
+ 	} else {
+ 		/* Enable DRCG for all bus components */
+diff --git a/drivers/clk/clk.c b/drivers/clk/clk.c
+--- a/drivers/clk/clk.c
++++ b/drivers/clk/clk.c
+@@ -1591,7 +1591,7 @@
+ 	int ret;
+ 
+ 	if (clk_ignore_unused) {
+-		pr_warn("clk: Not disabling unused clocks\n");
++		pr_info("clk: Not disabling unused clocks\n");
+ 		return 0;
+ 	}
+ 
+diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
+--- a/drivers/iommu/exynos-iommu.c
++++ b/drivers/iommu/exynos-iommu.c
+@@ -1555,4 +1555,4 @@
+ 	kmem_cache_destroy(lv2table_kmem_cache);
+ 	return ret;
+ }
+-core_initcall(exynos_iommu_init);
++subsys_initcall(exynos_iommu_init);
+diff --git a/drivers/video/fbdev/simplefb.c b/drivers/video/fbdev/simplefb.c
+--- a/drivers/video/fbdev/simplefb.c
++++ b/drivers/video/fbdev/simplefb.c
+@@ -179,7 +179,7 @@
+ 	ret = of_reserved_mem_region_to_resource(np, 0, &params->memory);
+ 	if (!ret) {
+ 		if (of_property_present(np, "reg"))
+-			dev_warn(&pdev->dev, "preferring \"memory-region\" over \"reg\" property\n");
++			dev_info(&pdev->dev, "preferring \"memory-region\" over \"reg\" property\n");
+ 	} else {
+ 		memset(&params->memory, 0, sizeof(params->memory));
+ 	}
+diff --git a/arch/arm64/boot/dts/exynos/exynos9610-gta4xl-audio.dtsi b/arch/arm64/boot/dts/exynos/exynos9610-gta4xl-audio.dtsi
+--- a/arch/arm64/boot/dts/exynos/exynos9610-gta4xl-audio.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9610-gta4xl-audio.dtsi
+@@ -223,6 +223,8 @@
+ 		tas2562: tas2562@4c {
+ 			compatible = "ti,tas2562";
+ 			reg = <0x4c>;
++			ti,imon-slot-no = <0>;
++			ti,vmon-slot-no = <2>;
+ 			#sound-dai-cells = <0>;
+ 			shutdown-gpios = <&gpg2 2 GPIO_ACTIVE_HIGH>;
+ 			pinctrl-names = "default";
+diff --git a/sound/soc/samsung/abox/abox.c b/sound/soc/samsung/abox/abox.c
+--- a/sound/soc/samsung/abox/abox.c
++++ b/sound/soc/samsung/abox/abox.c
+@@ -2229,7 +2229,7 @@
+ 				abox_start_ipc_transaction(dev, msg.ipcid, &msg, sizeof(msg), 0, 1);
+ 			} else {
+ 				data->bt_status_spk = false;
+-				dev_err(dev, "%s [AOSP]bt sco spk device is not connected(sprate: %d)\n",
++				dev_dbg(dev, "%s [AOSP]bt sco spk device is not connected(sprate: %d)\n",
+ 						__func__, sprate);
+ 			}
+ 		}
+@@ -2245,7 +2245,7 @@
+ 			abox_start_ipc_transaction(dev, msg.ipcid, &msg, sizeof(msg), 0, 1);
+ 		} else {
+ 			data->bt_status_spk = false;
+-			dev_err(dev, "%s [TWZ]bt sco spk device is not connected\n", __func__);
++			dev_dbg(dev, "%s [TWZ]bt sco spk device is not connected\n", __func__);
+ 		}
+ 	}
+ 
+@@ -2295,7 +2295,7 @@
+ 				abox_start_ipc_transaction(dev, msg.ipcid, &msg, sizeof(msg), 0, 1);
+ 			} else {
+ 				data->bt_status_mic = false;
+-				dev_err(dev, "%s [AOSP]bt sco mic device is not connected(sprate: %d)\n",
++				dev_dbg(dev, "%s [AOSP]bt sco mic device is not connected(sprate: %d)\n",
+ 						__func__, sprate);
+ 			}
+ 		}
+@@ -2311,7 +2311,7 @@
+ 			abox_start_ipc_transaction(dev, msg.ipcid, &msg, sizeof(msg), 0, 1);
+ 		} else {
+ 				data->bt_status_mic = false;
+-				dev_err(dev, "%s [TWZ]bt sco mic device is not connected\n", __func__);
++				dev_dbg(dev, "%s [TWZ]bt sco mic device is not connected\n", __func__);
+ 		}
+ 	}
+ 
+diff --git a/kernel/module/main.c b/kernel/module/main.c
+--- a/kernel/module/main.c
++++ b/kernel/module/main.c
+@@ -2585,7 +2585,7 @@
+ 
+ 	if (!get_modinfo(info, "intree")) {
+ 		if (!test_taint(TAINT_OOT_MODULE))
+-			pr_warn("%s: loading out-of-tree module taints kernel.\n",
++			pr_info("%s: loading out-of-tree module taints kernel.\n",
+ 				mod->name);
+ 		add_taint_module(mod, TAINT_OOT_MODULE, LOCKDEP_STILL_OK);
+ 	}

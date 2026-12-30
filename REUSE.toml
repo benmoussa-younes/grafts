@@ -1,0 +1,24 @@
+version = 1
+SPDX-PackageName = "graft"
+SPDX-PackageSupplier = "Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>"
+SPDX-PackageDownloadLocation = "NOASSERTION"
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = [
+    "series.lock",
+    "patches/common/**",
+    "soc/exynos9610/patches/**",
+    "devices/gta4xl/config/**",
+    "devices/gta4xl/patches/**",
+    "devices/gta4xl/bootloader/**",
+    "devices/gta4xl/scsc/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>"
+SPDX-License-Identifier = "GPL-2.0-only"

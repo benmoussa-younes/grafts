@@ -1,0 +1,25 @@
+# NOTICE
+
+- Authorship and copyright: Younes BENMOUSSA.
+- Repository purpose: clean multi-SoC, multi-device Linux ARM64 bring-up tree.
+- No brand, trademark, logo or endorsement is claimed.
+
+## Licences
+
+- Original tools and documentation: GPL-3.0-or-later; see `LICENSES/GPL-3.0-or-later.txt`.
+- Kernel, bootloader and SCSC patches, and the kernel configuration: GPL-2.0-only; see `LICENSES/GPL-2.0-only.txt`.
+- Per-file mapping: `REUSE.toml`.
+
+## Third-party provenance
+
+- Linux kernel 7.3: GPL-2.0-only; tarball <https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.tar.xz> with SHA-256 `87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953`.
+- uniLoader: GPL-2.0; upstream <https://github.com/ivoszbg/uniLoader> at commit `a459fb4c777ad9e1f3a433b14266423916f24e60`.
+- uniLoader gta4xl work: maintained in the fork `benmoussa-younes/uniLoader-gta4xl`; the pinned patch is included under `devices/gta4xl/bootloader/`.
+- Exynos9610 and gta4xl initial kernel patches: Alexandru Chimac and other contributors; notices and `Signed-off-by` lines are preserved in each patch.
+- Samsung and LineageOS GPL sources: register layouts and hardware initialization sequences; no vendor firmware blobs are included.
+- Prior gta4xl bring-up project <https://github.com/arhammahajan/gta4xl-linux>: reference and history only; its original scripts, documentation, initramfs, rootfs and tooling are not included here.
+- SCSC Wi-Fi/Bluetooth patches target a separately obtained Samsung GPL driver source tree; the source tree and firmware are not included.
+
+## Private material
+
+- Release images, root filesystems, initramfs, firmware, credentials and private notes are local-only and never part of this repository.

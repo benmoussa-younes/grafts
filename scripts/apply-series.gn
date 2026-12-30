@@ -1,0 +1,142 @@
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+import std.io as io
+import std.text as text
+import std.list as lists
+import std.path as paths
+import std.filesystem as fs
+import std.process as proc
+import std.environment as env
+import std.encoding as enc
+
+fail(message: string) -> unit {
+    assert(false, "graft: " + message)
+}
+
+decode(data: bytes) -> string {
+    return match enc.utf8_decode(data) {
+        ok(value) => value
+        error(_failure) => ""
+    }
+}
+
+parent_of(value: path) -> path {
+    return match paths.parent(value) {
+        some(found) => found
+        none => value
+    }
+}
+
+script_root() -> path {
+    mutable script = env.script_path()
+    if not paths.is_absolute(script) {
+        match env.current_directory() {
+            ok(directory) => {
+                script = paths.join(directory, paths.to_string(script))
+            }
+            error(_failure) => {}
+        }
+    }
+    let normalized = paths.normalize(script)
+    return parent_of(parent_of(normalized))
+}
+
+read_text_file(location: path) -> string {
+    match fs.read_file(location, 16777216) {
+        ok(value) => {
+            return value
+        }
+        error(failure) => {
+            fail("cannot read " + paths.to_string(location) + ": " + failure.kind)
+        }
+    }
+    return ""
+}
+
+read_bytes_file(location: path) -> bytes {
+    match fs.read_bytes(location, 2097152) {
+        ok(value) => {
+            return value
+        }
+        error(failure) => {
+            fail("cannot read " + paths.to_string(location) + ": " + failure.kind)
+        }
+    }
+    return enc.utf8_encode("")
+}
+
+parse_tree(value: string) -> path {
+    return match paths.from_string(value) {
+        ok(found) => found
+        error(_failure) => path"/"
+    }
+}
+
+apply_series(root: path, tree: path, relative: string, label: string) -> integer {
+    let series_path = paths.join(root, relative)
+    if not fs.exists(series_path) {
+        fail("missing series file: " + relative)
+    }
+    let base = parent_of(series_path)
+    mutable count = 0
+    for raw in text.split_lines(read_text_file(series_path)) {
+        let name = text.trim_whitespace(raw)
+        if text.character_count(name) == 0 or text.starts_with(name, "#") {
+            continue
+        }
+        let patch_path = paths.join(base, name)
+        if not fs.exists(patch_path) {
+            fail("missing patch: " + relative + " -> " + name)
+        }
+        let data = read_bytes_file(patch_path)
+        let command = proc.Command(argv = ["patch", "--batch", "--forward", "--no-backup-if-mismatch", "-p1", "-d", paths.to_string(tree)], standard_input = some(data), output_limit_bytes = 1048576)
+        match proc.run(command) {
+            ok(output) => {
+                if output.exit_code != 0 {
+                    let out_text = decode(output.standard_output)
+                    let err_text = decode(output.standard_error)
+                    if text.character_count(out_text) > 0 {
+                        io.write_error(out_text)
+                    }
+                    if text.character_count(err_text) > 0 {
+                        io.write_error(err_text)
+                    }
+                    fail(label + ": patch failed: " + name)
+                }
+            }
+            error(failure) => {
+                fail(label + ": cannot run patch: " + failure.kind)
+            }
+        }
+        count = count + 1
+    }
+    io.write_output_line("PASS applied " + label + " (" + text.integer_to_string(count) + " patches)")
+    return count
+}
+
+let root = script_root()
+let arguments = env.arguments()
+if lists.length(arguments) != 1 {
+    io.write_error_line("usage: genome run -- scripts/apply-series.gn <linux-7.3-tree>")
+    exit(2)
+}
+let tree_text = match lists.first(arguments) {
+    some(value) => value
+    none => ""
+}
+let tree = parse_tree(tree_text)
+if paths.to_string(tree) == "/" {
+    fail("invalid kernel tree path: " + tree_text)
+}
+let is_tree = match fs.is_directory(tree) {
+    ok(value) => value
+    error(_failure) => false
+}
+if not is_tree {
+    fail("kernel tree is not a directory: " + tree_text)
+}
+apply_series(root, tree, "patches/common/series", "common")
+apply_series(root, tree, "soc/exynos9610/patches/series", "exynos9610")
+apply_series(root, tree, "devices/gta4xl/patches/series", "gta4xl")
+io.write_output_line("PASS apply-series")

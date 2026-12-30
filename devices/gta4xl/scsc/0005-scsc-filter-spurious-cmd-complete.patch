@@ -1,0 +1,23 @@
+diff --git a/bt/scsc_bluez.c b/bt/scsc_bluez.c
+--- a/bt/scsc_bluez.c
++++ b/bt/scsc_bluez.c
+@@ -135,6 +135,19 @@
+ 			rx_skb = NULL;
+ 			rx_header_done = false;
+ 
++			if (hci_skb_pkt_type(skb) == HCI_EVENT_PKT &&
++			    ((skb->len >= HCI_EVENT_HDR_SIZE + 3 &&
++			      skb->data[0] == HCI_EV_CMD_COMPLETE &&
++			      get_unaligned_le16(&skb->data[3]) == 0x0000) ||
++			     (skb->len >= HCI_EVENT_HDR_SIZE + 4 &&
++			      skb->data[0] == HCI_EV_CMD_STATUS &&
++			      get_unaligned_le16(&skb->data[4]) == 0x0000))) {
++				SCSC_TAG_DEBUG(BT_H4,
++					       "dropped spurious opcode 0x0000 command event\n");
++				kfree_skb(skb);
++				continue;
++			}
++
+ 			hdev->stat.byte_rx += skb->len;
+ 			if (hci_skb_pkt_type(skb) == HCI_ACLDATA_PKT)
+ 				hdev->stat.acl_rx++;

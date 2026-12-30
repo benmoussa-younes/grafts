@@ -1,0 +1,768 @@
+--- a/arch/arm64/boot/dts/exynos/exynos9610-gta4xl-peripherals.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-gta4xl-peripherals.dts
+@@ -450,6 +450,11 @@
+ 		#clock-cells = <1>;
+ 		clocks = <&oscclk>, <&cmu_apm CLK_GOUT_CMU_CMGP_BUS>;
+ 		clock-names = "oscclk", "gout_cmu_cmgp_bus";
++		assigned-clocks = <&cmu_cmgp CLK_MOUT_CLK_CMGP_USI04>,
++				  <&cmu_cmgp CLK_DOUT_CLK_CMGP_USI04>;
++		assigned-clock-parents = <&cmu_apm CLK_GOUT_CMU_CMGP_BUS>,
++					 <&cmu_cmgp CLK_MOUT_CLK_CMGP_USI04>;
++		assigned-clock-rates = <0>, <200000000>;
+ 	};
+ 
+ 	battery_adc: adc@11c30000 {
+@@ -852,3 +857,154 @@
+ &acpm {
+ 	samsung,pmu-syscon = <&pmu>;
+ };
++
++&pinctrl_alive {
++	epen_int_active: epen-int-active {
++		samsung,pins = "gpa2-6";
++		samsung,pin-function = <0xf>;
++		samsung,pin-pud = <0>;
++		samsung,pin-drv = <0>;
++	};
++};
++
++&pinctrl_cmgp {
++	gps_uart6_rx_pull: gps-uart6-rx-pull {
++		samsung,pins = "gpm16-0";
++		samsung,pin-function = <2>;
++		samsung,pin-pud = <3>;
++	};
++};
++
++&pinctrl_top {
++	epen_pdct_active: epen-pdct-active {
++		samsung,pins = "gpg0-1";
++		samsung,pin-function = <0xf>;
++		samsung,pin-pud = <0>;
++		samsung,pin-drv = <0>;
++	};
++
++	epen_pwr_en: epen-pwr-en {
++		samsung,pins = "gpg3-1";
++		samsung,pin-function = <1>;
++		samsung,pin-pud = <0>;
++		samsung,pin-drv = <1>;
++	};
++
++	epen_fwe: epen-fwe {
++		samsung,pins = "gpg0-0";
++		samsung,pin-function = <1>;
++		samsung,pin-pud = <0>;
++		samsung,pin-drv = <1>;
++	};
++
++	gps_pwr_en: gps-pwr-en {
++		samsung,pins = "gpg0-2";
++		samsung,pin-function = <1>;
++		samsung,pin-pud = <0>;
++		samsung,pin-drv = <1>;
++	};
++};
++
++&soc {
++	sysreg_cmgp: syscon@11c10000 {
++		compatible = "samsung,exynos9610-sysreg", "syscon";
++		reg = <0x11c10000 0x3000>;
++	};
++
++	usi4_cmgp: usi@11d800c0 {
++		compatible = "samsung,exynos850-usi";
++		reg = <0x11d800c0 0x20>;
++		samsung,sysreg = <&sysreg_cmgp 0x2040>;
++		samsung,mode = <USI_MODE_UART>;
++		samsung,clkreq-on;
++		#address-cells = <1>;
++		#size-cells = <1>;
++		ranges;
++		clocks = <&cmu_cmgp CLK_GOUT_CMGP_USI_CMGP04_PCLK>,
++			 <&cmu_cmgp CLK_GOUT_CMGP_USI_CMGP04_IPCLK>;
++		clock-names = "pclk", "ipclk";
++
++		serial_6: serial@11d80000 {
++			compatible = "samsung,exynos850-uart";
++			reg = <0x11d80000 0xc0>;
++			samsung,uart-fifosize = <64>;
++			samsung,usi-serial-v2;
++			interrupts = <GIC_SPI 315 IRQ_TYPE_LEVEL_HIGH>;
++			pinctrl-names = "default";
++			pinctrl-0 = <&uart6_bus_single &gps_uart6_rx_pull>;
++			clocks = <&cmu_cmgp CLK_GOUT_CMGP_USI_CMGP04_PCLK>,
++				 <&cmu_cmgp CLK_GOUT_CMGP_USI_CMGP04_IPCLK>;
++			clock-names = "uart", "clk_uart_baud0";
++		};
++	};
++
++	usi2_cmgp: usi@11d400c0 {
++		compatible = "samsung,exynos850-usi";
++		reg = <0x11d400c0 0x20>;
++		samsung,sysreg = <&sysreg_cmgp 0x2020>;
++		samsung,mode = <USI_MODE_I2C>;
++		#address-cells = <1>;
++		#size-cells = <1>;
++		ranges;
++		clocks = <&cmu_cmgp CLK_GOUT_CMGP_USI_CMGP02_PCLK>,
++			 <&cmu_cmgp CLK_GOUT_CMGP_USI_CMGP02_IPCLK>;
++		clock-names = "pclk", "ipclk";
++
++		hsi2c_6: i2c@11d40000 {
++			compatible = "samsung,exynos5-hsi2c";
++			samsung,usi-i2c-v2;
++			reg = <0x11d40000 0xc0>;
++			interrupts = <GIC_SPI 313 IRQ_TYPE_LEVEL_HIGH>;
++			clock-frequency = <400000>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++			pinctrl-names = "default";
++			pinctrl-0 = <&hsi2c6_bus>;
++			clocks = <&cmu_cmgp CLK_GOUT_CMGP_USI_CMGP02_IPCLK>,
++				 <&cmu_cmgp CLK_GOUT_CMGP_USI_CMGP02_PCLK>;
++			clock-names = "hsi2c", "hsi2c_pclk";
++
++			wacom@56 {
++				compatible = "gta4xl,epen";
++				reg = <0x56>;
++				pinctrl-names = "default";
++				pinctrl-0 = <&epen_int_active &epen_pdct_active &epen_fwe>;
++				vdd-supply = <&wacom_ldo_en>;
++				fwe-gpios = <&gpg0 0 GPIO_ACTIVE_HIGH>;
++				pdct-gpios = <&gpg0 1 GPIO_ACTIVE_LOW>;
++				interrupts-extended = <&gpa2 6 IRQ_TYPE_LEVEL_LOW>;
++				wacom,origin = <0 0>;
++				wacom,max_coords = <22560 13536>;
++				wacom,max_pressure = <4095>;
++				wacom,max_x_tilt = <63>;
++				wacom,max_y_tilt = <63>;
++				wacom,max_height = <255>;
++				wacom,invert = <0 1 1>;
++			};
++		};
++	};
++};
++
++/ {
++	aliases {
++		serial6 = &serial_6;
++	};
++
++	wacom_ldo_en: regulator-wacom {
++		compatible = "regulator-fixed";
++		regulator-name = "wacom_3v3";
++		regulator-min-microvolt = <3300000>;
++		regulator-max-microvolt = <3300000>;
++		gpios = <&gpg3 1 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		pinctrl-names = "default";
++		pinctrl-0 = <&epen_pwr_en>;
++	};
++
++	gps {
++		compatible = "gta4xl,gps";
++		nstdby-gpios = <&gpg0 2 GPIO_ACTIVE_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&gps_pwr_en>;
++	};
++};
+--- a/drivers/clk/samsung/clk-exynos9610.c
++++ b/drivers/clk/samsung/clk-exynos9610.c
+@@ -2016,20 +2016,20 @@
+ 	     "dout_clk_cmgp_i2c", CLK_CON_GAT_GOUT_CMGP_I2C_CLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI00_CLK, "gout_cmgp_usi00_clk",
+-	     "mout_clk_cmgp_usi00", CLK_CON_GAT_GOUT_CMGP_USI00_CLK,
+-	     21, 0, 0),
++	     "dout_clk_cmgp_usi00", CLK_CON_GAT_GOUT_CMGP_USI00_CLK,
++	     21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMGP_USI01_CLK, "gout_cmgp_usi01_clk",
+-	     "mout_clk_cmgp_usi01", CLK_CON_GAT_GOUT_CMGP_USI01_CLK,
+-	     21, 0, 0),
++	     "dout_clk_cmgp_usi01", CLK_CON_GAT_GOUT_CMGP_USI01_CLK,
++	     21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMGP_USI02_CLK, "gout_cmgp_usi02_clk",
+-	     "mout_clk_cmgp_usi02", CLK_CON_GAT_GOUT_CMGP_USI02_CLK,
+-	     21, 0, 0),
++	     "dout_clk_cmgp_usi02", CLK_CON_GAT_GOUT_CMGP_USI02_CLK,
++	     21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMGP_USI03_CLK, "gout_cmgp_usi03_clk",
+-	     "mout_clk_cmgp_usi03", CLK_CON_GAT_GOUT_CMGP_USI03_CLK,
+-	     21, 0, 0),
++	     "dout_clk_cmgp_usi03", CLK_CON_GAT_GOUT_CMGP_USI03_CLK,
++	     21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMGP_USI04_CLK, "gout_cmgp_usi04_clk",
+-	     "mout_clk_cmgp_usi04", CLK_CON_GAT_GOUT_CMGP_USI04_CLK,
+-	     21, 0, 0),
++	     "dout_clk_cmgp_usi04", CLK_CON_GAT_GOUT_CMGP_USI04_CLK,
++	     21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMGP_SYSREG_CMGP2CP_PCLK,
+ 	     "gout_cmgp_sysreg_cmgp2cp_pclk", "gout_cmu_cmgp_bus",
+ 	     CLK_CON_GAT_GOUT_CMGP_SYSREG_CMGP2CP_PCLK, 21, 0, 0),
+@@ -2050,36 +2050,36 @@
+ 	     CLK_CON_GAT_GOUT_CMGP_SYSREG_CMGP2WLBT_PCLK, 21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_SYSREG_PCLK, "gout_cmgp_sysreg_pclk",
+ 	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_SYSREG_PCLK,
+-	     21, 0, 0),
++	     21, CLK_IS_CRITICAL, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP00_IPCLK, "gout_clk_cmgp_usi_cmgp00_ipclk",
+-	     "mout_clk_cmgp_usi00", CLK_CON_GAT_GOUT_CMGP_USI_CMGP00_IPCLK,
++	     "dout_clk_cmgp_usi00", CLK_CON_GAT_GOUT_CMGP_USI_CMGP00_IPCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP00_PCLK, "gout_clk_cmgp_usi_cmgp00_pclk",
+-	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP00_IPCLK,
++	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP00_PCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP01_IPCLK, "gout_clk_cmgp_usi_cmgp01_ipclk",
+-	     "mout_clk_cmgp_usi01", CLK_CON_GAT_GOUT_CMGP_USI_CMGP01_IPCLK,
++	     "dout_clk_cmgp_usi01", CLK_CON_GAT_GOUT_CMGP_USI_CMGP01_IPCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP01_PCLK, "gout_clk_cmgp_usi_cmgp01_pclk",
+-	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP01_IPCLK,
++	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP01_PCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP02_IPCLK, "gout_clk_cmgp_usi_cmgp02_ipclk",
+-	     "mout_clk_cmgp_usi02", CLK_CON_GAT_GOUT_CMGP_USI_CMGP02_IPCLK,
++	     "dout_clk_cmgp_usi02", CLK_CON_GAT_GOUT_CMGP_USI_CMGP02_IPCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP02_PCLK, "gout_clk_cmgp_usi_cmgp02_pclk",
+-	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP02_IPCLK,
++	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP02_PCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP03_IPCLK, "gout_clk_cmgp_usi_cmgp03_ipclk",
+-	     "mout_clk_cmgp_usi03", CLK_CON_GAT_GOUT_CMGP_USI_CMGP03_IPCLK,
++	     "dout_clk_cmgp_usi03", CLK_CON_GAT_GOUT_CMGP_USI_CMGP03_IPCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP03_PCLK, "gout_clk_cmgp_usi_cmgp03_pclk",
+-	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP03_IPCLK,
++	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP03_PCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP04_IPCLK, "gout_clk_cmgp_usi_cmgp04_ipclk",
+-	     "mout_clk_cmgp_usi04", CLK_CON_GAT_GOUT_CMGP_USI_CMGP04_IPCLK,
++	     "dout_clk_cmgp_usi04", CLK_CON_GAT_GOUT_CMGP_USI_CMGP04_IPCLK,
+ 	     21, 0, 0),
+ 	GATE(CLK_GOUT_CMGP_USI_CMGP04_PCLK, "gout_clk_cmgp_usi_cmgp04_pclk",
+-	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP04_IPCLK,
++	     "gout_cmu_cmgp_bus", CLK_CON_GAT_GOUT_CMGP_USI_CMGP04_PCLK,
+ 	     21, 0, 0),
+ };
+ 
+--- a/drivers/misc/Kconfig
++++ b/drivers/misc/Kconfig
+@@ -587,3 +587,9 @@
+ source "drivers/misc/rp1/Kconfig"
+ source "drivers/misc/issei/Kconfig"
+ endmenu
++
++config GTA4XL_GPS
++	tristate "Samsung Galaxy Tab S6 Lite GPS power control"
++	depends on GPIOLIB
++	help
++	  Control the GPS power/nSTDBY GPIO of the BCM4753 receiver.
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -71,3 +71,4 @@
+ obj-y				+= amd-sbi/
+ obj-$(CONFIG_MISC_RP1)		+= rp1/
+ obj-$(CONFIG_INTEL_SSEI)	+= issei/
++obj-$(CONFIG_GTA4XL_GPS)		+= gta4xl-gps.o
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -1423,3 +1423,9 @@
+ 	  module will be called himax_hx83112b.
+ 
+ endif
++
++config TOUCHSCREEN_GTA4XL_EPEN
++	tristate "Samsung Galaxy Tab S6 Lite Wacom W9019 e-pen"
++	depends on I2C && INPUT
++	help
++	  Wacom W9019 EMR digitizer found on the Galaxy Tab S6 Lite.
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -120,3 +120,4 @@
+ obj-$(CONFIG_TOUCHSCREEN_ZINITIX)	+= zinitix.o
+ obj-$(CONFIG_TOUCHSCREEN_HIMAX_HX83112B)	+= himax_hx83112b.o
+ obj-$(CONFIG_TOUCHSCREEN_HIMAX_HX83102E)	+= himax_hx83102e.o
++obj-$(CONFIG_TOUCHSCREEN_GTA4XL_EPEN)	+= gta4xl_epen.o
+--- a/drivers/tty/serial/Kconfig
++++ b/drivers/tty/serial/Kconfig
+@@ -232,7 +232,7 @@
+ config SERIAL_SAMSUNG_UARTS
+ 	int
+ 	depends on SERIAL_SAMSUNG
+-	default 4
++	default 8
+ 	help
+ 	  Select the number of available UART ports for the Samsung S3C
+ 	  serial driver
+--- a/drivers/tty/serial/samsung_tty.c
++++ b/drivers/tty/serial/samsung_tty.c
+@@ -1205,6 +1205,19 @@
+ 	ourport->tx_in_progress = 0;
+ }
+ 
++static void samsung_usi_serial_init(struct uart_port *port)
++{
++	if (!port->dev || !port->dev->of_node ||
++	    !of_get_property(port->dev->of_node, "samsung,usi-serial-v2", NULL))
++		return;
++
++	wr_regl(port, 0xc4, 1);
++	udelay(1);
++	wr_regl(port, 0xc4, 0);
++	udelay(1);
++	wr_regl(port, 0xc8, 2);
++}
++
+ static int s3c64xx_serial_startup(struct uart_port *port)
+ {
+ 	struct s3c24xx_uart_port *ourport = to_ourport(port);
+@@ -1885,6 +1898,8 @@
+ 	if (ret)
+ 		pr_warn("uart: failed to enable baudclk\n");
+ 
++	samsung_usi_serial_init(port);
++
+ 	/* Keep all interrupts masked and cleared */
+ 	switch (ourport->info->type) {
+ 	case TYPE_S3C6400:
+--- a/drivers/i2c/busses/i2c-exynos5.c
++++ b/drivers/i2c/busses/i2c-exynos5.c
+@@ -253,7 +253,7 @@
+ /* USI-2 I2C block: 64-byte FIFOs and the TRANS_DONE interrupt group. */
+ static const struct exynos_hsi2c_variant exynos9610_hsi2c_data = {
+ 	.fifo_depth	= 64,
+-	.hw		= I2C_TYPE_EXYNOS7,
++	.hw		= I2C_TYPE_EXYNOSAUTOV9,
+ };
+ 
+ static const struct exynos_hsi2c_variant exynos8895_hsi2c_data = {
+@@ -813,6 +813,8 @@
+ 	return time_before(jiffies, time_left);
+ }
+ 
++static void exynos5_i2c_usi_release(struct exynos5_i2c *i2c);
++
+ static int exynos5_i2c_xfer_msg(struct exynos5_i2c *i2c,
+ 			      struct i2c_msg *msgs, int stop)
+ {
+@@ -871,6 +873,9 @@
+ 	if (ret)
+ 		goto err_pclk;
+ 
++	exynos5_i2c_usi_release(i2c);
++	exynos5_i2c_reset(i2c);
++
+ 	for (i = 0; i < num; ++i) {
+ 		ret = exynos5_i2c_xfer_msg(i2c, msgs + i, i + 1 == num);
+ 		if (ret)
+--- /dev/null
++++ b/drivers/misc/gta4xl-gps.c
+@@ -0,0 +1,93 @@
++// SPDX-License-Identifier: GPL-2.0
++// Copyright (c) 2026, Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
++#include <linux/device.h>
++#include <linux/gpio/consumer.h>
++#include <linux/kstrtox.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/platform_device.h>
++
++struct gta4xl_gps {
++	struct gpio_desc *nstdby;
++	struct mutex lock;
++	bool on;
++};
++
++static ssize_t nstandby_show(struct device *dev, struct device_attribute *attr,
++			     char *buf)
++{
++	struct gta4xl_gps *gps = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "%d\n", gps->on);
++}
++
++static ssize_t nstandby_store(struct device *dev, struct device_attribute *attr,
++			      const char *buf, size_t count)
++{
++	struct gta4xl_gps *gps = dev_get_drvdata(dev);
++	bool on;
++	int ret;
++
++	ret = kstrtobool(buf, &on);
++	if (ret)
++		return ret;
++
++	mutex_lock(&gps->lock);
++	if (on != gps->on) {
++		gpiod_set_value_cansleep(gps->nstdby, on);
++		gps->on = on;
++	}
++	mutex_unlock(&gps->lock);
++	return count;
++}
++
++static DEVICE_ATTR_RW(nstandby);
++
++static int gta4xl_gps_probe(struct platform_device *pdev)
++{
++	struct gta4xl_gps *gps;
++	int ret;
++
++	gps = devm_kzalloc(&pdev->dev, sizeof(*gps), GFP_KERNEL);
++	if (!gps)
++		return -ENOMEM;
++
++	gps->nstdby = devm_gpiod_get(&pdev->dev, "nstdby", GPIOD_OUT_LOW);
++	if (IS_ERR(gps->nstdby))
++		return dev_err_probe(&pdev->dev, PTR_ERR(gps->nstdby),
++				     "failed to get GPS nstandby GPIO\n");
++
++	mutex_init(&gps->lock);
++	platform_set_drvdata(pdev, gps);
++	ret = device_create_file(&pdev->dev, &dev_attr_nstandby);
++	if (ret)
++		return ret;
++	return 0;
++}
++
++static void gta4xl_gps_remove(struct platform_device *pdev)
++{
++	struct gta4xl_gps *gps = platform_get_drvdata(pdev);
++
++	device_remove_file(&pdev->dev, &dev_attr_nstandby);
++	gpiod_set_value_cansleep(gps->nstdby, 0);
++}
++
++static const struct of_device_id gta4xl_gps_of_match[] = {
++	{ .compatible = "gta4xl,gps" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, gta4xl_gps_of_match);
++
++static struct platform_driver gta4xl_gps_driver = {
++	.probe = gta4xl_gps_probe,
++	.remove = gta4xl_gps_remove,
++	.driver = {
++		.name = "gta4xl-gps",
++		.of_match_table = gta4xl_gps_of_match,
++	},
++};
++module_platform_driver(gta4xl_gps_driver);
++
++MODULE_DESCRIPTION("Samsung Galaxy Tab S6 Lite GPS power line");
++MODULE_LICENSE("GPL");
+--- /dev/null
++++ b/drivers/input/touchscreen/gta4xl_epen.c
+@@ -0,0 +1,309 @@
++// SPDX-License-Identifier: GPL-2.0
++// Copyright (c) 2026, Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/input.h>
++#include <linux/interrupt.h>
++#include <linux/module.h>
++#include <linux/regulator/consumer.h>
++#include <linux/unaligned.h>
++
++#define EPEN_QUERY_LEN		29
++#define EPEN_QUERY_OFFSET	14
++#define EPEN_COORD_LEN		14
++#define EPEN_ORIGIN		0
++
++struct gta4xl_epen {
++	struct i2c_client *client;
++	struct input_dev *input;
++	struct regulator *vdd;
++	struct gpio_desc *fwe;
++	struct gpio_desc *pdct;
++	u16 max_x;
++	u16 max_y;
++	u16 max_pressure;
++	u16 max_height;
++	s16 max_x_tilt;
++	s16 max_y_tilt;
++	s32 origin_x;
++	s32 origin_y;
++	bool x_invert;
++	bool y_invert;
++	bool xy_switch;
++	bool pen_prox;
++};
++
++static int epen_i2c_read(struct gta4xl_epen *priv, u8 *buf, int len)
++{
++	struct i2c_client *client = priv->client;
++	int ret, retry;
++
++	for (retry = 0; retry < 3; retry++) {
++		ret = i2c_master_recv(client, buf, len);
++		if (ret == len)
++			return 0;
++		usleep_range(1000, 2000);
++	}
++	return ret < 0 ? ret : -EIO;
++}
++
++static irqreturn_t gta4xl_epen_irq(int irq, void *dev_id)
++{
++	struct gta4xl_epen *priv = dev_id;
++	struct input_dev *input = priv->input;
++	u8 data[EPEN_COORD_LEN];
++	s32 x, y, pressure, height, tilt_x, tilt_y;
++	bool touch, stylus, rubber;
++	int ret;
++
++	ret = epen_i2c_read(priv, data, sizeof(data));
++	if (ret)
++		return IRQ_HANDLED;
++
++	if (data[0] == 0x0f)
++		return IRQ_HANDLED;
++
++	if (!(data[0] & 0x80)) {
++		if (priv->pen_prox) {
++			input_report_abs(input, ABS_PRESSURE, 0);
++			input_report_abs(input, ABS_DISTANCE, 0);
++			input_report_key(input, BTN_STYLUS, 0);
++			input_report_key(input, BTN_TOUCH, 0);
++			input_report_key(input, BTN_TOOL_PEN, 0);
++			input_report_key(input, BTN_TOOL_RUBBER, 0);
++			input_sync(input);
++			priv->pen_prox = false;
++		}
++		return IRQ_HANDLED;
++	}
++
++	touch = !!(data[0] & 0x10);
++	stylus = !!(data[0] & 0x20);
++	rubber = !!(data[0] & 0x40);
++
++	x = get_unaligned_be16(&data[1]);
++	y = get_unaligned_be16(&data[3]);
++	pressure = get_unaligned_be16(&data[5]);
++	height = data[7];
++	tilt_x = (s8)data[8];
++	tilt_y = (s8)data[9];
++
++	x -= priv->origin_x;
++	y -= priv->origin_y;
++	if (priv->x_invert) {
++		x = priv->max_x - x;
++		tilt_x = -tilt_x;
++	}
++	if (priv->y_invert) {
++		y = priv->max_y - y;
++		tilt_y = -tilt_y;
++	}
++	if (priv->xy_switch) {
++		s32 t = x;
++
++		x = y;
++		y = t;
++		t = tilt_x;
++		tilt_x = tilt_y;
++		tilt_y = t;
++	}
++
++	if (x < 0 || y < 0 || x > (priv->xy_switch ? priv->max_y : priv->max_x) ||
++	    y > (priv->xy_switch ? priv->max_x : priv->max_y))
++		return IRQ_HANDLED;
++
++	if (pressure > priv->max_pressure)
++		pressure = priv->max_pressure;
++	if (height > priv->max_height)
++		height = priv->max_height;
++	if (tilt_x > priv->max_x_tilt)
++		tilt_x = priv->max_x_tilt;
++	if (tilt_x < -priv->max_x_tilt)
++		tilt_x = -priv->max_x_tilt;
++	if (tilt_y > priv->max_y_tilt)
++		tilt_y = priv->max_y_tilt;
++	if (tilt_y < -priv->max_y_tilt)
++		tilt_y = -priv->max_y_tilt;
++
++	priv->pen_prox = true;
++	input_report_abs(input, ABS_X, x);
++	input_report_abs(input, ABS_Y, y);
++	input_report_abs(input, ABS_PRESSURE, pressure);
++	input_report_abs(input, ABS_DISTANCE, height);
++	input_report_abs(input, ABS_TILT_X, tilt_x);
++	input_report_abs(input, ABS_TILT_Y, tilt_y);
++	input_report_key(input, BTN_TOOL_RUBBER, rubber);
++	input_report_key(input, BTN_TOOL_PEN, !rubber);
++	input_report_key(input, BTN_STYLUS, stylus);
++	input_report_key(input, BTN_TOUCH, touch);
++	input_sync(input);
++
++	return IRQ_HANDLED;
++}
++
++static void gta4xl_epen_regulator_off(void *data)
++{
++	struct gta4xl_epen *priv = data;
++
++	if (priv->vdd)
++		regulator_disable(priv->vdd);
++}
++
++static int gta4xl_epen_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	struct gta4xl_epen *priv;
++	struct input_dev *input;
++	u8 query[EPEN_QUERY_LEN];
++	u32 val[3];
++	s32 abs_x_max, abs_y_max;
++	int irq, ret;
++
++	if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C))
++		return dev_err_probe(dev, -EIO, "I2C functionality not supported\n");
++
++	priv = devm_kzalloc(dev, sizeof(*priv), GFP_KERNEL);
++	if (!priv)
++		return -ENOMEM;
++	priv->client = client;
++
++	priv->max_x = 22560;
++	priv->max_y = 13536;
++	priv->max_pressure = 4095;
++	priv->max_height = 255;
++	priv->max_x_tilt = 63;
++	priv->max_y_tilt = 63;
++
++	if (of_property_read_u32_array(dev->of_node, "wacom,max_coords", val, 2) == 0) {
++		priv->max_x = val[0];
++		priv->max_y = val[1];
++	}
++	if (of_property_read_u32(dev->of_node, "wacom,max_pressure", &val[0]) == 0)
++		priv->max_pressure = val[0];
++	if (of_property_read_u32(dev->of_node, "wacom,max_height", &val[0]) == 0)
++		priv->max_height = val[0];
++	if (of_property_read_u32_array(dev->of_node, "wacom,max_tilt", val, 2) == 0) {
++		priv->max_x_tilt = val[0];
++		priv->max_y_tilt = val[1];
++	} else {
++		if (of_property_read_u32(dev->of_node, "wacom,max_x_tilt", &val[0]) == 0)
++			priv->max_x_tilt = val[0];
++		if (of_property_read_u32(dev->of_node, "wacom,max_y_tilt", &val[0]) == 0)
++			priv->max_y_tilt = val[0];
++	}
++	if (of_property_read_u32_array(dev->of_node, "wacom,origin", val, 2) == 0) {
++		priv->origin_x = val[0];
++		priv->origin_y = val[1];
++	}
++	if (of_property_read_u32_array(dev->of_node, "wacom,invert", val, 3) == 0) {
++		priv->x_invert = val[0];
++		priv->y_invert = val[1];
++		priv->xy_switch = val[2];
++	}
++
++	priv->fwe = devm_gpiod_get_optional(dev, "fwe", GPIOD_OUT_LOW);
++	if (IS_ERR(priv->fwe))
++		return dev_err_probe(dev, PTR_ERR(priv->fwe), "failed to get fwe GPIO\n");
++
++	priv->pdct = devm_gpiod_get_optional(dev, "pdct", GPIOD_IN);
++	if (IS_ERR(priv->pdct))
++		priv->pdct = NULL;
++
++	priv->vdd = devm_regulator_get_optional(dev, "vdd");
++	if (IS_ERR(priv->vdd)) {
++		if (PTR_ERR(priv->vdd) == -ENODEV)
++			priv->vdd = NULL;
++		else
++			return dev_err_probe(dev, PTR_ERR(priv->vdd), "failed to get vdd\n");
++	}
++	gpiod_set_value_cansleep(priv->fwe, 1);
++	msleep(20);
++	gpiod_set_value_cansleep(priv->fwe, 0);
++	msleep(10);
++
++	if (priv->vdd) {
++		ret = regulator_set_voltage(priv->vdd, 3300000, 3300000);
++		if (ret)
++			return dev_err_probe(dev, ret, "failed to set vdd voltage\n");
++		ret = regulator_enable(priv->vdd);
++		if (ret)
++			return dev_err_probe(dev, ret, "failed to enable vdd\n");
++		ret = devm_add_action_or_reset(dev, gta4xl_epen_regulator_off, priv);
++		if (ret)
++			return ret;
++	}
++
++	msleep(150);
++
++	ret = epen_i2c_read(priv, query, sizeof(query));
++	if (!ret)
++		dev_info(dev, "query status: header=0x%02x fw=0x%04x\n",
++			 query[EPEN_QUERY_OFFSET],
++			 (query[EPEN_QUERY_OFFSET + 7] << 8) |
++			 query[EPEN_QUERY_OFFSET + 8]);
++	else {
++		dev_err_probe(dev, ret, "query read failed\n");
++		return ret;
++	}
++
++	input = devm_input_allocate_device(dev);
++	if (!input)
++		return -ENOMEM;
++	priv->input = input;
++	input->name = "gta4xl-epen";
++	input->id.bustype = BUS_I2C;
++	input->dev.parent = dev;
++
++	abs_x_max = priv->xy_switch ? priv->max_y : priv->max_x;
++	abs_y_max = priv->xy_switch ? priv->max_x : priv->max_y;
++	input_set_abs_params(input, ABS_X, 0, abs_x_max, 4, 0);
++	input_set_abs_params(input, ABS_Y, 0, abs_y_max, 4, 0);
++	input_set_abs_params(input, ABS_PRESSURE, 0, priv->max_pressure, 0, 0);
++	input_set_abs_params(input, ABS_DISTANCE, 0, priv->max_height, 0, 0);
++	input_set_abs_params(input, ABS_TILT_X, -priv->max_x_tilt, priv->max_x_tilt, 0, 0);
++	input_set_abs_params(input, ABS_TILT_Y, -priv->max_y_tilt, priv->max_y_tilt, 0, 0);
++	input_set_capability(input, EV_KEY, BTN_TOOL_PEN);
++	input_set_capability(input, EV_KEY, BTN_TOOL_RUBBER);
++	input_set_capability(input, EV_KEY, BTN_TOUCH);
++	input_set_capability(input, EV_KEY, BTN_STYLUS);
++
++	ret = input_register_device(input);
++	if (ret)
++		return ret;
++
++	irq = client->irq;
++	if (irq <= 0)
++		irq = gpiod_to_irq(priv->pdct);
++	if (irq <= 0)
++		return dev_err_probe(dev, -ENXIO, "no IRQ\n");
++
++	ret = devm_request_threaded_irq(dev, irq, NULL, gta4xl_epen_irq,
++					IRQF_ONESHOT | IRQF_TRIGGER_LOW,
++					"gta4xl-epen", priv);
++	if (ret)
++		return ret;
++
++	i2c_set_clientdata(client, priv);
++	dev_info(dev, "registered (max %ux%u pressure %u)\n",
++		 priv->max_x, priv->max_y, priv->max_pressure);
++	return 0;
++}
++
++static const struct of_device_id gta4xl_epen_of_match[] = {
++	{ .compatible = "gta4xl,epen" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, gta4xl_epen_of_match);
++
++static struct i2c_driver gta4xl_epen_driver = {
++	.driver = {
++		.name = "gta4xl-epen",
++		.of_match_table = gta4xl_epen_of_match,
++	},
++	.probe = gta4xl_epen_probe,
++};
++module_i2c_driver(gta4xl_epen_driver);
++
++MODULE_DESCRIPTION("Samsung Galaxy Tab S6 Lite Wacom W9019 e-pen");
++MODULE_LICENSE("GPL");

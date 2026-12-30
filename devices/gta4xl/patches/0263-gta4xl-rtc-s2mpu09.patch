@@ -1,0 +1,277 @@
+--- a/drivers/rtc/Kconfig
++++ b/drivers/rtc/Kconfig
+@@ -2174,4 +2174,14 @@
+ 	  If this driver is compiled as a module, it will be named
+ 	  rtc-hid-sensor-time.
+ 
++config RTC_DRV_S2MPU09_ACPM
++	tristate "Samsung S2MPU09 RTC over ACPM"
++	depends on EXYNOS_ACPM_PROTOCOL
++	help
++	  Say yes to enable the S2MPU09 real-time clock on Exynos9610
++	  boards through the ACPM firmware.
++
++	  This driver can also be built as a module. If so, the module
++	  will be called "rtc-s2mpu09-acpm".
++
+ endif # RTC_CLASS
+--- a/drivers/rtc/Makefile
++++ b/drivers/rtc/Makefile
+@@ -199,3 +199,4 @@
+ obj-$(CONFIG_RTC_DRV_X1205)	+= rtc-x1205.o
+ obj-$(CONFIG_RTC_DRV_XGENE)	+= rtc-xgene.o
+ obj-$(CONFIG_RTC_DRV_ZYNQMP)	+= rtc-zynqmp.o
++obj-$(CONFIG_RTC_DRV_S2MPU09_ACPM)	+= rtc-s2mpu09-acpm.o
+--- /dev/null
++++ b/drivers/rtc/rtc-s2mpu09-acpm.c
+@@ -0,0 +1,236 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Copyright (c) 2026, Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
++#include <linux/bits.h>
++#include <linux/delay.h>
++#include <linux/firmware/samsung/exynos-acpm-protocol.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/rtc.h>
++
++#define S2MPU09_ACPM_CHANNEL	2
++#define S2MPU09_RTC_BANK	2
++#define S2MPU09_PMIC_BANK	1
++#define S2MPU09_SPEEDY_CHANNEL	0
++
++#define S2MPU09_RTC_CTRL	0x00
++#define S2MPU09_RTC_WTSR_SMPL	0x01
++#define S2MPU09_RTC_UPDATE	0x02
++#define S2MPU09_RTC_CAPSEL	0x03
++#define S2MPU09_RTC_SEC		0x05
++#define S2MPU09_RTC_YEAR	0x0b
++#define S2MPU09_PMIC_RTCBUF	0x0f
++
++#define S2MPU09_RTC_MODEL24	BIT(1)
++#define S2MPU09_RTC_RUDR	BIT(0)
++#define S2MPU09_RTC_WUDR	BIT(1)
++#define S2MPU09_RTC_HOUR_PM	BIT(6)
++#define S2MPU09_RTC_UPDATE_MASK	(BIT(0) | BIT(1) | BIT(2) | BIT(4))
++#define S2MPU09_RTC_WTSR_SMPL_VAL	0xc3
++#define S2MPU09_PMIC_RTCBUF_CLK32	BIT(2)
++
++struct s2mpu09_rtc {
++	struct device *dev;
++	struct acpm_handle *acpm;
++	struct rtc_device *rtc;
++	struct mutex lock;
++	u8 update;
++};
++
++static int s2mpu09_rtc_read(struct s2mpu09_rtc *priv, u8 reg, u8 *val)
++{
++	return priv->acpm->ops->pmic.read_reg(priv->acpm, S2MPU09_ACPM_CHANNEL,
++					      S2MPU09_RTC_BANK, reg,
++					      S2MPU09_SPEEDY_CHANNEL, val);
++}
++
++static int s2mpu09_rtc_write(struct s2mpu09_rtc *priv, u8 reg, u8 val)
++{
++	return priv->acpm->ops->pmic.write_reg(priv->acpm, S2MPU09_ACPM_CHANNEL,
++					       S2MPU09_RTC_BANK, reg,
++					       S2MPU09_SPEEDY_CHANNEL, val);
++}
++
++static int s2mpu09_rtc_update(struct s2mpu09_rtc *priv, u8 bit)
++{
++	u8 val = priv->update | bit;
++	int ret;
++
++	ret = s2mpu09_rtc_write(priv, S2MPU09_RTC_UPDATE, val);
++	if (!ret)
++		usleep_range(1000, 1000);
++	return ret;
++}
++
++static int s2mpu09_rtc_enable_clk32(struct s2mpu09_rtc *priv)
++{
++	u8 val;
++	int ret;
++
++	ret = priv->acpm->ops->pmic.read_reg(priv->acpm, S2MPU09_ACPM_CHANNEL,
++					     S2MPU09_PMIC_BANK, S2MPU09_PMIC_RTCBUF,
++					     S2MPU09_SPEEDY_CHANNEL, &val);
++	if (ret)
++		return ret;
++	if (val & S2MPU09_PMIC_RTCBUF_CLK32)
++		return 0;
++	return priv->acpm->ops->pmic.write_reg(priv->acpm, S2MPU09_ACPM_CHANNEL,
++					       S2MPU09_PMIC_BANK, S2MPU09_PMIC_RTCBUF,
++					       S2MPU09_SPEEDY_CHANNEL,
++					       val | S2MPU09_PMIC_RTCBUF_CLK32);
++}
++
++static int s2mpu09_rtc_read_time(struct device *dev, struct rtc_time *tm)
++{
++	struct s2mpu09_rtc *priv = dev_get_drvdata(dev);
++	u8 data[7];
++	int ret, i;
++
++	mutex_lock(&priv->lock);
++	ret = s2mpu09_rtc_update(priv, S2MPU09_RTC_RUDR);
++	if (ret)
++		goto out;
++	for (i = 0; i < 7; i++) {
++		ret = s2mpu09_rtc_read(priv, S2MPU09_RTC_SEC + i, &data[i]);
++		if (ret)
++			goto out;
++	}
++	tm->tm_sec = data[0] & 0x7f;
++	tm->tm_min = data[1] & 0x7f;
++	tm->tm_hour = data[2] & 0x1f;
++	tm->tm_wday = (data[3] & 0x7f) ? __fls(data[3] & 0x7f) : 0;
++	tm->tm_mday = data[4] & 0x1f;
++	tm->tm_mon = (data[5] & 0x0f) - 1;
++	tm->tm_year = (data[6] & 0x7f) + 100;
++	tm->tm_yday = 0;
++	tm->tm_isdst = 0;
++	ret = rtc_valid_tm(tm);
++out:
++	mutex_unlock(&priv->lock);
++	return ret;
++}
++
++static int s2mpu09_rtc_set_time(struct device *dev, struct rtc_time *tm)
++{
++	struct s2mpu09_rtc *priv = dev_get_drvdata(dev);
++	u8 data[7];
++	int ret, i;
++
++	if (tm->tm_year < 100 || tm->tm_mon < 0 || tm->tm_mon > 11)
++		return -EINVAL;
++	data[0] = tm->tm_sec;
++	data[1] = tm->tm_min;
++	data[2] = tm->tm_hour >= 12 ? (tm->tm_hour | S2MPU09_RTC_HOUR_PM) :
++				      tm->tm_hour;
++	data[3] = BIT(tm->tm_wday);
++	data[4] = tm->tm_mday;
++	data[5] = tm->tm_mon + 1;
++	data[6] = tm->tm_year - 100;
++
++	mutex_lock(&priv->lock);
++	for (i = 0; i < 7; i++) {
++		ret = s2mpu09_rtc_write(priv, S2MPU09_RTC_SEC + i, data[i]);
++		if (ret)
++			goto out;
++	}
++	ret = s2mpu09_rtc_update(priv, S2MPU09_RTC_WUDR);
++out:
++	mutex_unlock(&priv->lock);
++	return ret;
++}
++
++static const struct rtc_class_ops s2mpu09_rtc_ops = {
++	.read_time = s2mpu09_rtc_read_time,
++	.set_time = s2mpu09_rtc_set_time,
++};
++
++static int s2mpu09_rtc_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct s2mpu09_rtc *priv;
++	struct rtc_time tm;
++	u8 ctrl = 0, capsel = 0, update = 0;
++	bool reset;
++	int ret;
++
++	priv = devm_kzalloc(dev, sizeof(*priv), GFP_KERNEL);
++	if (!priv)
++		return -ENOMEM;
++	priv->dev = dev;
++	priv->acpm = devm_acpm_get_by_node(dev, dev->parent->of_node);
++	if (IS_ERR(priv->acpm))
++		return dev_err_probe(dev, PTR_ERR(priv->acpm),
++				     "ACPM unavailable\n");
++	mutex_init(&priv->lock);
++	platform_set_drvdata(pdev, priv);
++
++	ret = s2mpu09_rtc_enable_clk32(priv);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to enable 32 kHz output\n");
++
++	ret = s2mpu09_rtc_read(priv, S2MPU09_RTC_UPDATE, &update);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to read update register\n");
++	priv->update = update & ~S2MPU09_RTC_UPDATE_MASK;
++	ret = s2mpu09_rtc_write(priv, S2MPU09_RTC_UPDATE, priv->update);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to clear update register\n");
++
++	ret = s2mpu09_rtc_read(priv, S2MPU09_RTC_CTRL, &ctrl);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to read control register\n");
++	ret = s2mpu09_rtc_read(priv, S2MPU09_RTC_CAPSEL, &capsel);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to read capacitor register\n");
++
++	ret = s2mpu09_rtc_write(priv, S2MPU09_RTC_WTSR_SMPL,
++				S2MPU09_RTC_WTSR_SMPL_VAL);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to set WTSR/SMPL\n");
++
++	reset = !(ctrl & S2MPU09_RTC_MODEL24) || (capsel & 0xf0) != 0xf0;
++	if (reset) {
++		ret = s2mpu09_rtc_write(priv, S2MPU09_RTC_CTRL,
++					S2MPU09_RTC_MODEL24);
++		if (ret)
++			return dev_err_probe(dev, ret, "failed to set control\n");
++		ret = s2mpu09_rtc_write(priv, S2MPU09_RTC_CAPSEL, capsel | 0xf0);
++		if (ret)
++			return dev_err_probe(dev, ret, "failed to set capacitor\n");
++		rtc_time64_to_tm(ktime_get_real_seconds(), &tm);
++		ret = s2mpu09_rtc_set_time(dev, &tm);
++		if (ret)
++			return dev_err_probe(dev, ret, "failed to set time\n");
++	}
++
++	priv->rtc = devm_rtc_allocate_device(dev);
++	if (IS_ERR(priv->rtc))
++		return PTR_ERR(priv->rtc);
++	priv->rtc->ops = &s2mpu09_rtc_ops;
++	priv->rtc->range_min = RTC_TIMESTAMP_BEGIN_2000;
++	priv->rtc->range_max = RTC_TIMESTAMP_END_2099;
++
++	ret = devm_rtc_register_device(priv->rtc);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to register RTC\n");
++	return 0;
++}
++
++static const struct of_device_id s2mpu09_rtc_of_match[] = {
++	{ .compatible = "samsung,s2mpu09-rtc" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, s2mpu09_rtc_of_match);
++
++static struct platform_driver s2mpu09_rtc_driver = {
++	.probe = s2mpu09_rtc_probe,
++	.driver = {
++		.name = "s2mpu09-rtc",
++		.of_match_table = s2mpu09_rtc_of_match,
++	},
++};
++module_platform_driver(s2mpu09_rtc_driver);
++
++MODULE_DESCRIPTION("Samsung S2MPU09 RTC over ACPM");
++MODULE_LICENSE("GPL");
+
+--- a/arch/arm64/boot/dts/exynos/exynos9610-gta4xl-peripherals.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9610-gta4xl-peripherals.dts
+@@ -97,6 +97,10 @@
+ 				};
+ 			};
+ 		};
++
++		rtc {
++			compatible = "samsung,s2mpu09-rtc";
++		};
+ 	};
+ };
+ 

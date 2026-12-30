@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+schema = 1
+
+[device]
+id = "gta4xl"
+codename = "gta4xl"
+models = ["SM-P610", "SM-P615"]
+soc = "exynos9610"
+compatible = ["samsung,gta4xl", "samsung,exynos9610"]
+dtb = "exynos/exynos9610-gta4xl-peripherals.dtb"
+kernel_localversion = "-gta4xl-upstream"
+
+[kernel]
+version = "7.3"
+tarball_url = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.tar.xz"
+tarball_sha256 = "87363c24f10e06321eb362765521094e94471f6bff8bce2d6b3e40f39f004953"
+common_series = "patches/common/series"
+soc_series = "soc/exynos9610/patches/series"
+device_series = "devices/gta4xl/patches/series"
+config = "devices/gta4xl/config/gta4xl.config"
+
+[bootloader]
+project = "uniLoader"
+upstream = "https://github.com/ivoszbg/uniLoader"
+upstream_commit = "a459fb4c777ad9e1f3a433b14266423916f24e60"
+fork = "https://github.com/benmoussa-younes/uniLoader-gta4xl"
+fork_commit = "491260399c8901cd7e698ace1cb1ff02bb7cb880"
+patch = "devices/gta4xl/bootloader/0900-uniloader-gta4xl-display-init.patch"
+defconfig = "gta4xl_defconfig"
+
+[scsc]
+series = "devices/gta4xl/scsc/series"
+import_hashes = "devices/gta4xl/scsc/import-sha256.json"
+
+[release]
+local_only = true
+artifacts_in_repository = false

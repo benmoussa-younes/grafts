@@ -1,0 +1,9 @@
+Copyright (c) 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
+
+This repository is REUSE-compliant. Each file is licensed as declared by its
+SPDX header or by REUSE.toml, with the licence texts in LICENSES/.
+
+- Original tools, configuration metadata and documentation: GPL-3.0-or-later.
+- Kernel, bootloader and SCSC patches, and the kernel configuration:
+  GPL-2.0-only.
+- Third-party material keeps its upstream copyright and licence notices.

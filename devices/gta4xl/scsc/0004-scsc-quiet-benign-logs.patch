@@ -1,0 +1,93 @@
+diff --git a/core/platform_mif_9610.c b/core/platform_mif_9610.c
+--- a/core/platform_mif_9610.c
++++ b/core/platform_mif_9610.c
+@@ -1027,7 +1027,7 @@
+ 			"Failed to update WLBT_CTRL_S[WLBT_START]: %d\n", ret);
+ 		return ret;
+ 	}
+-	SCSC_TAG_ERR_DEV(PLAT_MIF, platform->dev,
++	SCSC_TAG_DEBUG_DEV(PLAT_MIF, platform->dev,
+ 			"update WIFI_CTRL_S[WIFI_START]: %d\n", ret);
+ 
+ 	/* At this point WLBT should assert the CFG_REQ IRQ, so wait for it */
+diff --git a/core/platform_mif.c b/core/platform_mif.c
+--- a/core/platform_mif.c
++++ b/core/platform_mif.c
+@@ -1083,7 +1083,7 @@
+ 			"Failed to update WLBT_CTRL_S[WLBT_START]: %d\n", ret);
+ 		return ret;
+ 	}
+-	SCSC_TAG_ERR_DEV(PLAT_MIF, platform->dev,
++	SCSC_TAG_DEBUG_DEV(PLAT_MIF, platform->dev,
+ 			"update WIFI_CTRL_S[WIFI_START]: %d\n", ret);
+ 
+ 	/* At this point WLBT should assert the CFG_REQ IRQ, so wait for it */
+diff --git a/core/mx140_file.c b/core/mx140_file.c
+--- a/core/mx140_file.c
++++ b/core/mx140_file.c
+@@ -415,7 +415,7 @@
+ 	}
+ 	scsc_mx_request_firmware_mutex_lock(mx);
+ 	scsc_mx_request_firmware_wake_lock(mx);
+-	ret = request_firmware(firmp, path, dev);
++	ret = firmware_request_nowarn(firmp, path, dev);
+ 	scsc_mx_request_firmware_wake_unlock(mx);
+ 	scsc_mx_request_firmware_mutex_unlock(mx);
+ 
+diff --git a/core/mxlog.c b/core/mxlog.c
+--- a/core/mxlog.c
++++ b/core/mxlog.c
+@@ -296,7 +296,7 @@
+ 			mxlog_phase5_message_handler(message, length,
+ 						     level, data);
+ 		else
+-			SCSC_TAG_ERR(MX_FW,
++			SCSC_TAG_DEBUG(MX_FW,
+ 				     "Missing LogStrings...dropping incoming PHASE5 message !\n");
+ 		break;
+ 	default:
+@@ -390,7 +390,7 @@
+ 			SCSC_TAG_INFO(MX_FW, "Log-strings is not versioned.\n");
+ 		}
+ 	} else {
+-		SCSC_TAG_ERR(MX_FW, "Failed to read %s needed by MXlog Phase 5\n",
++		SCSC_TAG_INFO(MX_FW, "Failed to read %s needed by MXlog Phase 5\n",
+ 			     MX_LOG_LOGSTRINGS_PATH);
+ 	}
+ 	/* Registering a generic channel handler */
+diff --git a/wlan/dev.c b/wlan/dev.c
+--- a/wlan/dev.c
++++ b/wlan/dev.c
+@@ -461,7 +461,7 @@
+ 		goto err_inetaddr_registered;
+ 	}
+ #ifdef CONFIG_SCSC_WLAN_STA_ONLY
+-	SLSI_ERR(sdev, "CONFIG_SCSC_WLAN_STA_ONLY: not registering p2p netdev\n");
++	SLSI_INFO(sdev, "CONFIG_SCSC_WLAN_STA_ONLY: not registering p2p netdev\n");
+ #else
+ 	if (slsi_netif_register(sdev, sdev->netdev[SLSI_NET_INDEX_P2P]) != 0) {
+ 		SLSI_ERR(sdev, "failed to register with p2p netdev\n");
+diff --git a/wlan/sap_mlme.c b/wlan/sap_mlme.c
+--- a/wlan/sap_mlme.c
++++ b/wlan/sap_mlme.c
+@@ -305,7 +305,7 @@
+ 		break;
+ 	default:
+ 		kfree_skb(skb);
+-		SLSI_NET_ERR(dev, "Unhandled Ind/Cfm: 0x%.4x\n", id);
++		SLSI_NET_INFO(dev, "Unhandled Ind/Cfm: 0x%.4x\n", id);
+ 		break;
+ 	}
+ 	return 0;
+diff --git a/wlan/sap_dbg.c b/wlan/sap_dbg.c
+--- a/wlan/sap_dbg.c
++++ b/wlan/sap_dbg.c
+@@ -47,7 +47,7 @@
+ 
+ 	switch (id) {
+ 	case DEBUG_FAULT_IND:
+-		SLSI_WARN(sdev, "WF_FW_INFO: |cpu %s|id 0x%04X|arg 0x%08X|count %d|timestamp %10u|\n",
++		SLSI_INFO(sdev, "WF_FW_INFO: |cpu %s|id 0x%04X|arg 0x%08X|count %d|timestamp %10u|\n",
+ 			  ((fapi_get_u16(skb, u.debug_fault_ind.cpu) == 0x8000) ? "MAC" :
+ 			   (fapi_get_u16(skb, u.debug_fault_ind.cpu) == 0x4000) ? "PHY" : "???"),
+ 			  fapi_get_u16(skb, u.debug_fault_ind.faultid),
