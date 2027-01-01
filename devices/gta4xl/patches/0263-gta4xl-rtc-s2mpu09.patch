@@ -24,7 +24,7 @@
 +obj-$(CONFIG_RTC_DRV_S2MPU09_ACPM)	+= rtc-s2mpu09-acpm.o
 --- /dev/null
 +++ b/drivers/rtc/rtc-s2mpu09-acpm.c
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,252 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Copyright (c) 2026, Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 +#include <linux/bits.h>
@@ -54,7 +54,9 @@
 +#define S2MPU09_RTC_WUDR	BIT(1)
 +#define S2MPU09_RTC_HOUR_PM	BIT(6)
 +#define S2MPU09_RTC_UPDATE_MASK	(BIT(0) | BIT(1) | BIT(2) | BIT(4))
-+#define S2MPU09_RTC_WTSR_SMPL_VAL	0xc3
++#define S2MPU09_RTC_WTSR_EN		BIT(6)
++#define S2MPU09_RTC_SMPL_EN		BIT(7)
++#define S2MPU09_RTC_WTSR_SMPL_VAL	0x03
 +#define S2MPU09_PMIC_RTCBUF_CLK32	BIT(2)
 +
 +struct s2mpu09_rtc {
@@ -250,8 +252,22 @@
 +};
 +MODULE_DEVICE_TABLE(of, s2mpu09_rtc_of_match);
 +
++static void s2mpu09_rtc_shutdown(struct platform_device *pdev)
++{
++	struct s2mpu09_rtc *priv = platform_get_drvdata(pdev);
++	u8 val;
++
++	mutex_lock(&priv->lock);
++	if (!s2mpu09_rtc_read(priv, S2MPU09_RTC_WTSR_SMPL, &val))
++		(void)s2mpu09_rtc_write(priv, S2MPU09_RTC_WTSR_SMPL,
++					val & ~(S2MPU09_RTC_WTSR_EN |
++						S2MPU09_RTC_SMPL_EN));
++	mutex_unlock(&priv->lock);
++}
++
 +static struct platform_driver s2mpu09_rtc_driver = {
 +	.probe = s2mpu09_rtc_probe,
++	.shutdown = s2mpu09_rtc_shutdown,
 +	.driver = {
 +		.name = "s2mpu09-rtc",
 +		.of_match_table = s2mpu09_rtc_of_match,

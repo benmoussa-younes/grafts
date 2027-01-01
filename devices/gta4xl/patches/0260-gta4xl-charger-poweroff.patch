@@ -10,9 +10,17 @@ diff --git a/arch/arm64/boot/dts/exynos/exynos9610-gta4xl-peripherals.dts b/arch
 +	samsung,pmu-syscon = <&pmu>;
 +};
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+index d994756..fee6049 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
-@@ -20,6 +20,7 @@
+@@ -15,11 +15,14 @@
+ #include <linux/find.h>
+ #include <linux/firmware.h>
+ #include <linux/firmware/samsung/exynos-acpm-protocol.h>
++#include <linux/gpio/consumer.h>
++#include <linux/input-event-codes.h>
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
  #include <linux/ktime.h>
  #include <linux/mailbox/exynos-message.h>
  #include <linux/mailbox_client.h>
@@ -20,15 +28,17 @@ diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/e
  #include <linux/module.h>
  #include <linux/mutex.h>
  #include <linux/math.h>
-@@ -28,6 +29,7 @@
+@@ -27,7 +30,9 @@
+ #include <linux/of_address.h>
  #include <linux/of_platform.h>
  #include <linux/platform_device.h>
++#include <linux/power_supply.h>
  #include <linux/reboot.h>
 +#include <linux/regmap.h>
  #include <linux/slab.h>
  #include <linux/types.h>
  
-@@ -45,6 +47,11 @@
+@@ -45,6 +50,12 @@
  
  #define ACPM_CTRL_CHAN_ID		4
  #define ACPM_CMD_STOP			BIT(22)
@@ -37,65 +47,131 @@ diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/e
 +#define ACPM_PMU_INFORM2_OFFSET		0x0808
 +#define ACPM_PMU_SWRESET_OFFSET		0x0400
 +#define ACPM_LPM_REBOOT_MAGIC		0x70000000
++#define ACPM_LPM_REBOOT_MAGIC_MASK	0xff000000
  
  /**
   * struct acpm_shmem - shared memory configuration information.
-@@ -175,6 +182,7 @@
+@@ -175,6 +186,9 @@ struct acpm_chan {
   * @dev:	pointer to the exynos-acpm device.
   * @handle:	instance of acpm_handle to send to clients.
   * @num_chans:	number of channels available for this controller.
 + * @pmu:	optional PMU syscon for board poweroff/reboot.
++ * @power_key:	power key GPIO descriptor.
++ * @charger_online:	USB charger state sampled before shutdown.
   */
  struct acpm_info {
  	struct acpm_shmem __iomem *shmem;
-@@ -185,6 +193,7 @@
+@@ -185,6 +199,9 @@ struct acpm_info {
  	struct acpm_ops ops;
  	u32 num_chans;
  	resource_size_t sram_size;
 +	struct regmap *pmu;
++	struct gpio_desc *power_key;
++	bool charger_online;
  };
  
  /**
-@@ -762,7 +771,7 @@
+@@ -762,13 +779,57 @@ static int acpm_exynos9610_load_plugin(struct acpm_info *acpm, u32 id,
  	return 0;
  }
  
 -static int acpm_power_off(struct sys_off_data *data)
++static bool acpm_charger_online(void)
++{
++	struct power_supply *psy;
++	union power_supply_propval val = { 0 };
++	bool online = false;
++
++	psy = power_supply_get_by_name("sm5713-usb");
++	if (!psy)
++		return false;
++	if (!power_supply_get_property(psy, POWER_SUPPLY_PROP_ONLINE, &val))
++		online = val.intval;
++	power_supply_put(psy);
++	return online;
++}
++
++static struct gpio_desc *acpm_power_key(void)
++{
++	struct device_node *np, *pp;
++	struct gpio_desc *desc = NULL;
++
++	np = of_find_node_by_path("/gpio-keys");
++	if (!np)
++		return NULL;
++	for_each_child_of_node(np, pp) {
++		u32 keycode;
++
++		if (of_property_read_u32(pp, "linux,code", &keycode) ||
++		    keycode != KEY_POWER)
++			continue;
++		desc = fwnode_gpiod_get(&pp->fwnode, NULL,
++					GPIOD_IN | GPIOD_FLAGS_BIT_NONEXCLUSIVE,
++					"acpm-poweroff");
++		if (IS_ERR(desc))
++			desc = NULL;
++		of_node_put(pp);
++		break;
++	}
++	of_node_put(np);
++	return desc;
++}
++
 +static int acpm_power_off_prepare(struct sys_off_data *data)
  {
  	struct acpm_info *acpm = data->cb_data;
  	struct acpm_xfer xfer;
-@@ -777,6 +786,29 @@
+ 	u32 cmd[4] = { ACPM_CMD_STOP, 0, 0, 0 };
+ 	int ret;
+ 
++	acpm->power_key = acpm_power_key();
++	acpm->charger_online = acpm_charger_online();
++
+ 	acpm_set_xfer(&xfer, cmd, ARRAY_SIZE(cmd), ACPM_CTRL_CHAN_ID, true);
+ 	ret = acpm_do_xfer(&acpm->handle, &xfer);
+ 	if (ret)
+@@ -777,6 +838,40 @@ static int acpm_power_off(struct sys_off_data *data)
  	return NOTIFY_DONE;
  }
  
 +static int acpm_power_off(struct sys_off_data *data)
 +{
 +	struct acpm_info *acpm = data->cb_data;
++	int poweroff_try = 0;
 +
 +	if (!acpm->pmu)
 +		return NOTIFY_DONE;
 +
-+	regmap_update_bits(acpm->pmu, ACPM_PMU_PS_HOLD_OFFSET,
-+			   ACPM_PMU_PS_HOLD_EN, 0);
-+	mdelay(1000);
++	regmap_update_bits(acpm->pmu, ACPM_PMU_INFORM2_OFFSET,
++			   ACPM_LPM_REBOOT_MAGIC_MASK,
++			   ACPM_LPM_REBOOT_MAGIC);
 +
-+	/*
-+	 * The PMIC ignores PS_HOLD while USB VBUS is present.  Reboot into
-+	 * the charger-only initramfs state using the LPM boot magic.
-+	 */
-+	regmap_write(acpm->pmu, ACPM_PMU_INFORM2_OFFSET,
-+		     ACPM_LPM_REBOOT_MAGIC);
-+	regmap_write(acpm->pmu, ACPM_PMU_SWRESET_OFFSET, 1);
-+	mdelay(1000);
-+
-+	return NOTIFY_STOP;
++	while (1) {
++		if (acpm->charger_online || poweroff_try >= 5) {
++			dev_info(acpm->dev, "poweroff: %s, reset into LPM\n",
++				 acpm->charger_online ? "charger connected" :
++				 "poweroff failed");
++			regmap_write(acpm->pmu, ACPM_PMU_SWRESET_OFFSET, 1);
++			mdelay(1000);
++			return NOTIFY_STOP;
++		}
++		if (!acpm->power_key ||
++		    gpiod_get_raw_value(acpm->power_key)) {
++			regmap_update_bits(acpm->pmu, ACPM_PMU_PS_HOLD_OFFSET,
++					   ACPM_PMU_PS_HOLD_EN, 0);
++			poweroff_try++;
++			dev_info(acpm->dev,
++				 "poweroff: PS_HOLD cleared (%d)\n",
++				 poweroff_try);
++		}
++		mdelay(1000);
++	}
 +}
 +
  static int acpm_probe(struct platform_device *pdev)
  {
  	const struct acpm_match_data *match_data;
-@@ -825,14 +857,28 @@
+@@ -825,14 +920,28 @@ static int acpm_probe(struct platform_device *pdev)
  
  	platform_set_drvdata(pdev, acpm);
  
