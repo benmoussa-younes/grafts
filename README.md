@@ -41,7 +41,7 @@
 ## Device profile
 
 - Device: `gta4xl` (`SM-P610`, `SM-P615`), SoC `exynos9610`.
-- Kernel localversion: `-gta4xl-upstream`.
+- Kernel release string: `7.3-grafts` (numeric base `7.3`, set by `0264-gta4xl-grafts-release.patch`; kmod depmod requires a numeric major.minor prefix).
 - Bootloader: pinned uniLoader upstream commit and gta4xl patch in `devices/gta4xl/device.toml`.
 - Release scope: local-only; no binary artifact, firmware blob, secret or rootfs is tracked.
 

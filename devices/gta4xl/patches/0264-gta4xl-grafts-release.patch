@@ -1,0 +1,17 @@
+--- a/scripts/setlocalversion
++++ b/scripts/setlocalversion
+@@ -182,7 +182,7 @@
+ fi
+ 
+ if ${no_local}; then
+-	echo "${KERNELVERSION}$(scm_version --no-dirty)"
++	echo "7.3-grafts"
+ 	exit 0
+ fi
+ 
+@@ -209,4 +209,4 @@
+ 	scm_version="$(scm_version --short)"
+ fi
+ 
+-echo "${KERNELVERSION}${file_localversion}${config_localversion}${LOCALVERSION}${scm_version}"
++echo "7.3-grafts"
