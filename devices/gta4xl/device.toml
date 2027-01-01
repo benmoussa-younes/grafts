@@ -10,7 +10,7 @@ models = ["SM-P610", "SM-P615"]
 soc = "exynos9610"
 compatible = ["samsung,gta4xl", "samsung,exynos9610"]
 dtb = "exynos/exynos9610-gta4xl-peripherals.dtb"
-kernel_localversion = "-gta4xl-upstream"
+kernel_localversion = "-grafts"
 
 [kernel]
 version = "7.3"

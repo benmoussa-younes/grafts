@@ -1,5 +1,5 @@
 739c977a14048c5288bde2277c143c0066ba7308320c1a31b3499e0d4ea258b1  devices/gta4xl/bootloader/0900-uniloader-gta4xl-display-init.patch
-7d225fe1a73d981233f0682d183e73ed7842ea9a07bf992ebe2bf676c7a1a065  devices/gta4xl/config/gta4xl.config
+7057d8c2bf45867bf6308200a8b9104a844de75b178420989469c6a9eb0688c2  devices/gta4xl/config/gta4xl.config
 d5b50e07893741cf7f60cb36c36589d943aa63a64ea20a37c6672ef651af0ee3  devices/gta4xl/patches/0040-gta4xl-dts.patch
 2717df76965faeeb30e204bd12ab668ffd7f6455af1a806a2a6ad5d9e63a7685  devices/gta4xl/patches/0070-gta4xl-boot-diagnostics.patch
 4e92ee8dfc6a34187913148bb17764f4f2e1faf8736c98f9d9290b28182a758a  devices/gta4xl/patches/0081-gta4xl-peripheral-dts.patch
